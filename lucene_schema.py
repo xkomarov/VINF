@@ -48,10 +48,11 @@ SORT_FIELDS = ("season",)
 STORED_JSON_FIELDS = ("results", "stats")
 STORED_ONLY_FIELDS = ("abstract",)
 
-DEFAULT_FIELDS = ("title", "text", "wiki_text")
-FIELD_BOOSTS = {"title": 3.0}
+EXTRA_DEFAULT_FIELDS = ("winner", "winner_team", "team", "circuit", "location", "birth_place", "weather")
+DEFAULT_FIELDS = ("title", "text", "wiki_text") + EXTRA_DEFAULT_FIELDS
+FIELD_BOOSTS = {f: 0.5 for f in EXTRA_DEFAULT_FIELDS}
 
-BM25_K1, BM25_B = indexer.K1, indexer.B
+BM25_K1, BM25_B = 1.2, 0.9
 
 
 def similarity(name: str = "bm25"):

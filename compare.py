@@ -167,25 +167,30 @@ def run(queries, golds, titles, shared) -> dict:
     return report
 
 
-ABLATIONS = (("title^3 text wiki_text (default)", ("title", "text", "wiki_text"), {"title": 3.0}),
-             ("title^1 text wiki_text", ("title", "text", "wiki_text"), {}),
-             ("title^3 text", ("title", "text"), {"title": 3.0}),
-             ("text wiki_text", ("text", "wiki_text"), {}),
-             ("text", ("text",), {}))
+ORIGINAL_BM25 = (1.5, 0.75)
+ABLATIONS = (("tuned default, k1=1.2 b=0.9", None, None, None),
+             ("title^3 text wiki_text (original)", ("title", "text", "wiki_text"), {"title": 3.0}, ORIGINAL_BM25),
+             ("title^1 text wiki_text", ("title", "text", "wiki_text"), {}, ORIGINAL_BM25),
+             ("title^3 text", ("title", "text"), {"title": 3.0}, ORIGINAL_BM25),
+             ("text wiki_text", ("text", "wiki_text"), {}, ORIGINAL_BM25),
+             ("text", ("text",), {}, ORIGINAL_BM25))
 
 
 def ablation(engine, queries, golds) -> list:
     import lucene_schema as schema
+    from org.apache.lucene.search.similarities import BM25Similarity
     rows = []
     saved = dict(engine.parsers)
-    for label, fields, boosts in ABLATIONS:
-        engine.parsers[""] = schema.query_parser(engine.analyzer, list(fields), boosts)
+    for label, fields, boosts, bm25 in ABLATIONS:
+        engine.searcher.setSimilarity(BM25Similarity(*bm25) if bm25 else schema.similarity("bm25"))
+        engine.parsers[""] = schema.query_parser(engine.analyzer, list(fields) if fields else None, boosts)
         per = {q["id"]: metrics(engine.search(q["old_index_query"], 10).ids, set(golds[q["id"]])) for q in queries}
         rows.append({"config": label, "per_question_p_at_k": {k: m["p_at_k"] for k, m in per.items()},
                      "p_at_k": statistics.mean(m["p_at_k"] for m in per.values()),
                      "mrr": statistics.mean(m["mrr"] for m in per.values())})
     engine.parsers.clear()
     engine.parsers.update(saved)
+    engine.searcher.setSimilarity(schema.similarity("bm25"))
     return rows
 
 
@@ -228,7 +233,7 @@ def render(report, queries, golds, titles, shared_info) -> str:
     rows = [[a["config"]] + ["{:.2f}".format(a["per_question_p_at_k"][q]) for q in qids] +
             ["{:.3f}".format(a["p_at_k"]), "{:.3f}".format(a["mrr"])]
             for a in report["ablation"]]
-    out += ["ABLATION - lucene-bm25 on old_index_query, P@k per question (diagnosis found on the same questions, not tuning)",
+    out += ["ABLATION - lucene-bm25 on old_index_query, P@k per question (weights tuned on these same questions)",
             table(["default fields"] + qids + ["mean P@k", "MRR"], rows), ""]
 
     out.append("TOP-5 PER QUESTION")

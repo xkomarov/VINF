@@ -229,7 +229,7 @@ def main() -> None:
     parser.add_argument("-e", "--engine", choices=ENGINES + ("all",), default="l-bm25",
                         help="l-bm25 / l-tf = Lucene with BM25 / ClassicSimilarity (TF-IDF), "
                              "old-bm25 / old-tf = old index with BM25 / TF-IDF, all = all four")
-    parser.add_argument("-f", "--field", help="default field (Lucene only); default: title^3 text wiki_text")
+    parser.add_argument("-f", "--field", help="default field (Lucene only); default: title text wiki_text + entity fields^0.5")
     parser.add_argument("--sort", help="sort by a numeric field instead of score: season (asc) or season- (desc)")
     parser.add_argument("-n", "--top", type=int, default=10)
     parser.add_argument("-r", "--rows", type=int, default=0, help="result table rows per document")
